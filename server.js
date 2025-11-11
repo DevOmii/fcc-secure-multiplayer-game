@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'http';
-import helmet from 'helmet'; // Aunque no se usa directamente, se mantiene la importación
+import helmet from 'helmet'; // Mantenemos la importación (aunque la configuración es manual)
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
@@ -30,33 +30,33 @@ const MAP_HEIGHT = 600;
 const SPEED = 5;
 
 // ------------------------------------------------------------------
-// 🛡️ CONFIGURACIÓN DE SEGURIDAD (Manual para pasar los Tests 16-19)
+// 🛡️ 1. CONFIGURACIÓN DE SEGURIDAD (MANUAL y ESTRICTA)
 // ------------------------------------------------------------------
 
-// Se aplica un middleware para establecer las 4 cabeceras requeridas
 app.use(function(req, res, next) {
-    // Test 19: Powered By
+    // Test 19: X-Powered-By
     res.setHeader('X-Powered-By', 'PHP 7.4.3');
     
-    // Test 16: Prevent MIME Type Sniffing
+    // Test 16: X-Content-Type-Options (No Sniff)
     res.setHeader('X-Content-Type-Options', 'nosniff');
     
-    // Test 17: Prevent XSS Attacks
+    // Test 17: X-XSS-Protection
     res.setHeader('X-XSS-Protection', '1; mode=block');
     
-    // Test 18: Nothing from the website is cached
+    // Test 18: Anti-Cache (Todas las 4 cabeceras requeridas)
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
+    res.setHeader('Surrogate-Control', 'no-store'); // <--- ¡Esta era la clave faltante!
     
-    // Si usaste la dependencia helmet, es buena práctica llamarla una vez, 
-    // pero si ya establecimos las que fallan, esto debería ser suficiente.
-    
+    // Es vital llamar a next()
     next();
 });
 
+// Nota: Eliminamos todas las llamadas a helmet() y helmet.xxx() para evitar conflictos.
+
 // ------------------------------------------------------------------
-// 📁 SERVIR ARCHIVOS ESTÁTICOS (Permite que views y public funcionen)
+// 📁 2. SERVIR ARCHIVOS ESTÁTICOS
 // ------------------------------------------------------------------
 app.use(express.static(path.join(__dirname, 'views')));
 app.use(express.static(path.join(__dirname, 'public')));
