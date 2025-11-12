@@ -1,11 +1,10 @@
 import express from 'express';
 import { createServer } from 'http';
-import helmet from 'helmet'; // Mantenemos la importación (aunque la configuración es manual)
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 
-// 🛠️ SOLUCIÓN PARA EL CONFLICTO DE MÓDULOS
+// 🛠️ SOLUCIÓN PARA EL CONFLICTO DE MÓDULOS (CommonJS en ES Modules)
 const require = createRequire(import.meta.url);
 const SocketIOServer = require('socket.io'); 
 
@@ -18,6 +17,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+
+// 🛑 TEST 19 (PARTE 1): Eliminar la cabecera X-Powered-By por defecto de Express.
+app.disable('x-powered-by'); 
+
 const server = createServer(app);
 
 // Inicialización de Socket.io
@@ -30,37 +33,53 @@ const MAP_HEIGHT = 600;
 const SPEED = 5;
 
 // ------------------------------------------------------------------
-// 🛡️ 1. CONFIGURACIÓN DE SEGURIDAD (MANUAL y ESTRICTA)
+// 📁 1. SERVIR ARCHIVOS ESTÁTICOS Y RUTA PRINCIPAL (SOLUCIÓN FINAL DE CABECERAS)
 // ------------------------------------------------------------------
 
-app.use(function(req, res, next) {
-    // Test 19: X-Powered-By
+// Definición de cabeceras estáticas para forzar los valores en todos los archivos secundarios
+const staticOptions = {
+    setHeaders: (res, path, stat) => {
+        // Test 19
+        res.setHeader('X-Powered-By', 'PHP 7.4.3');
+        
+        // Test 16
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        
+        // Test 17
+        res.setHeader('X-XSS-Protection', '1; mode=block');
+        
+        // Test 18 (No Cache)
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        res.setHeader('Surrogate-Control', 'no-store'); 
+    }
+};
+
+// 1. Servir los archivos estáticos de las carpetas 'public' y 'views'
+app.use(express.static(path.join(__dirname, 'public'), staticOptions));
+app.use(express.static(path.join(__dirname, 'views'), staticOptions));
+
+
+// 2. Ruta GET explícita para el archivo principal (index.html).
+app.get('/', (req, res) => {
+    // 🛡️ REFUERZO: Forzamos las cabeceras directamente en la respuesta de la ruta principal
+    // para asegurar que el tester las detecte.
+    
+    // Test 19
     res.setHeader('X-Powered-By', 'PHP 7.4.3');
-    
-    // Test 16: X-Content-Type-Options (No Sniff)
+    // Test 16
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    
-    // Test 17: X-XSS-Protection
+    // Test 17
     res.setHeader('X-XSS-Protection', '1; mode=block');
-    
-    // Test 18: Anti-Cache (Todas las 4 cabeceras requeridas)
+    // Test 18
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
-    res.setHeader('Surrogate-Control', 'no-store'); // <--- ¡Esta era la clave faltante!
-    
-    // Es vital llamar a next()
-    next();
+    res.setHeader('Surrogate-Control', 'no-store'); 
+
+    res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
-
-// Nota: Eliminamos todas las llamadas a helmet() y helmet.xxx() para evitar conflictos.
-
-// ------------------------------------------------------------------
-// 📁 2. SERVIR ARCHIVOS ESTÁTICOS
-// ------------------------------------------------------------------
-app.use(express.static(path.join(__dirname, 'views')));
-app.use(express.static(path.join(__dirname, 'public')));
-
 
 // ------------------------------------------------------------------
 // 🎮 ESTADO DEL JUEGO
@@ -118,7 +137,8 @@ setInterval(() => {
             player.score += collectible.value;
             collectible = createNewCollectible(); 
         }
-    });
+    }
+    );
 
     // Preparar y Emitir el Estado (Test 14)
     const gameState = {
@@ -127,7 +147,7 @@ setInterval(() => {
             x: p.x,
             y: p.y,
             score: p.score,
-            rank: p.calculateRank(playersArray)
+            rank: p.calculateRank(playersArray) 
         })),
         collectible: collectible
     };
@@ -143,3 +163,9 @@ setInterval(() => {
 server.listen(PORT, () => {
     console.log(`Servidor iniciado en http://localhost:${PORT}`);
 });
+
+// EXPORTACIÓN FINAL PARA EL TESTER DE FREECODECAMP
+// Esto es crucial para que el archivo 2-functional-tests.js funcione.
+const tempModule = {};
+tempModule.exports = server;
+export default tempModule.exports;
